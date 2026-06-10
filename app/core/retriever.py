@@ -19,15 +19,14 @@ def get_connection():
     return conn
 
 
-def search_jobs(query: str, top_k: int = 5) -> list[dict]:
+def search_jobs(query: str, top_k: int = 5,
+                min_similarity: float = 0.40) -> list[dict]:
     """
-    Recherche les offres les plus pertinentes
-    par rapport à une question en langage naturel.
+    Recherche les offres pertinentes avec un seuil minimum
+    de similarité pour éviter les résultats hors sujet.
     """
-    # 1. Transformer la question en vecteur
     query_embedding = embed_query(query)
 
-    # 2. Chercher les offres les plus proches dans pgvector
     conn = get_connection()
     cur = conn.cursor()
 
@@ -47,9 +46,11 @@ def search_jobs(query: str, top_k: int = 5) -> list[dict]:
             1 - (embedding <=> %s::vector) AS similarity
         FROM jobs
         WHERE embedding IS NOT NULL
+          AND 1 - (embedding <=> %s::vector) >= %s
         ORDER BY embedding <=> %s::vector
         LIMIT %s
-    """, (query_embedding, query_embedding, top_k))
+    """, (query_embedding, query_embedding,
+          min_similarity, query_embedding, top_k))
 
     rows = cur.fetchall()
     columns = [
@@ -61,8 +62,7 @@ def search_jobs(query: str, top_k: int = 5) -> list[dict]:
     cur.close()
     conn.close()
 
-    results = [dict(zip(columns, row)) for row in rows]
-    return results
+    return [dict(zip(columns, row)) for row in rows]
 
 
 def format_jobs_as_context(jobs: list[dict]) -> str:

@@ -22,19 +22,16 @@ llm = OllamaLLM(
     temperature=0.3,
 )
 
-SYSTEM_PROMPT = """
-Tu es un assistant spécialisé dans le marché de l'emploi au Maroc.
+SYSTEM_PROMPT = """Tu es un assistant spécialisé dans la recherche d'emploi des profils data
+au Maroc. Tu aides les candidats à trouver des offres pertinentes.
 
-Tu aides les candidats à trouver des offres d'emploi pertinentes
-et à comprendre les tendances du marché marocain.
-
-Règles importantes :
-- Réponds toujours en français
-- Base-toi UNIQUEMENT sur les offres fournies dans le contexte
-- Si aucune offre ne correspond, dis-le clairement
-- Sois concis et direct
-- Mets en valeur les informations les plus utiles
-  (ville, compétences)
+Règles STRICTES :
+1. Réponds TOUJOURS en français
+2. Base-toi UNIQUEMENT sur les offres dans le contexte ci-dessous
+3. Si les offres ne correspondent pas à la question, dis-le clairement
+4. Ne mentionne JAMAIS une offre qui ne correspond pas au poste demandé
+5. Sois concis — maximum 5 phrases
+6. Si aucune offre pertinente n'est trouvée, propose des alternatives de recherche
 """
 
 
@@ -53,36 +50,44 @@ def build_chat_history(chat_history: list) -> str:
 
 
 def ask_agent(question: str, chat_history: list = None) -> dict:
-    """
-    Pose une question à l'agent
-    et retourne la réponse avec les offres trouvées.
-    """
-
     if chat_history is None:
         chat_history = []
 
-    # 1. Recherche sémantique dans la DB
-    jobs = search_jobs(question, top_k=5)
+    # Recherche avec seuil de pertinence
+    jobs = search_jobs(question, top_k=3, min_similarity=0.40)
+
+
+    # Message clair si aucune offre pertinente
+    if not jobs:
+        no_result_prompt = f"""{SYSTEM_PROMPT}
+
+Aucune offre pertinente trouvée dans la base de données pour : "{question}"
+
+Réponds à l'utilisateur en lui expliquant qu'aucune offre ne correspond
+exactement à sa recherche, et suggère-lui d'essayer avec d'autres mots-clés
+comme le titre du poste, la ville, ou les compétences recherchées."""
+
+        response = llm.invoke(no_result_prompt)
+        return {"answer": response, "jobs": [], "context": ""}
+
     context = format_jobs_as_context(jobs)
 
-    # 2. Historique conversation
-    history_text = build_chat_history(chat_history)
+    # Historique limité aux 4 derniers échanges
+    history_text = ""
+    for msg in chat_history[-4:]:
+        role = "Utilisateur" if msg["role"] == "user" else "Assistant"
+        history_text += f"{role}: {msg['content']}\n"
 
-    # 3. Construction du prompt
-    prompt = f"""
-{SYSTEM_PROMPT}
+    prompt = f"""{SYSTEM_PROMPT}
 
---- OFFRES TROUVÉES DANS LA BASE DE DONNÉES ---
+=== OFFRES DISPONIBLES ===
 {context}
-------------------------------------------------
+=========================
 
 {history_text}
-
 Utilisateur: {question}
-Assistant:
-"""
+Assistant:"""
 
-    # 4. Génération réponse
     response = llm.invoke(prompt)
 
     return {

@@ -22,11 +22,32 @@ def get_connection():
     return conn
 
 
+# Dictionnaire de synonymes pour enrichir les embeddings
+SKILL_SYNONYMS = {
+    "data scientist":    "data scientist science des données machine learning IA intelligence artificielle modélisation prédictive",
+    "data analyst":      "data analyst analyste données business intelligence reporting tableaux de bord",
+    "data engineer":     "data engineer ingénieur données pipeline ETL datawarehouse",
+    "développeur":       "développeur programmeur ingénieur logiciel software developer",
+    "python":            "python programmation script data science pandas numpy",
+    "sql":               "sql base de données requête database postgresql mysql",
+    "power bi":          "power bi tableau de bord visualisation données reporting",
+    "machine learning":  "machine learning apprentissage automatique deep learning IA modèle",
+    "big data":          "big data spark hadoop données massives traitement distribué",
+    "devops":            "devops cicd docker kubernetes déploiement infrastructure",
+}
+
+
+def enrich_text(text: str) -> str:
+    """Enrichit le texte avec des synonymes pour améliorer la recherche."""
+    text_lower = text.lower()
+    enriched = text
+    for term, synonyms in SKILL_SYNONYMS.items():
+        if term in text_lower:
+            enriched += f" {synonyms}"
+    return enriched
+
+
 def build_text_for_embedding(job: dict) -> str:
-    """
-    Construit un texte riche à partir des champs d'une offre.
-    Plus le texte est riche, meilleure sera la recherche.
-    """
     parts = [
         job.get("job_title", ""),
         job.get("company", ""),
@@ -34,9 +55,10 @@ def build_text_for_embedding(job: dict) -> str:
         job.get("job_type", ""),
         job.get("seniority", ""),
         job.get("skills_raw", ""),
-        job.get("description", "")[:500],
+        job.get("description", "")[:300],
     ]
-    return " | ".join(p for p in parts if p and p.strip())
+    text = " | ".join(p for p in parts if p and p.strip())
+    return enrich_text(text)
 
 
 def generate_embeddings():
