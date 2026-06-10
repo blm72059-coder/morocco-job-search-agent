@@ -125,6 +125,9 @@ morocco-job-search-agent/
 
 
 ---
+## 📸 Interface
+
+![Morocco Job Search Agent](screenshot.png)
 
 ## 🔗 Projet lié
 
@@ -136,6 +139,6 @@ Ce projet utilise les données collectées par
 
 ## 👤 Auteur
 
-**Ton Nom** — Data Scientist / AI Engineer  
+**Bali Marouane** — Data Scientist / AI Engineer  
 [LinkedIn](https://www.linkedin.com/in/marouane-bali-016782240/) · 
 [GitHub](https://github.com/blm72059-coder)
